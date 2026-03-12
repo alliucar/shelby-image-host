@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shelby Image Host | Proof of Existence</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #4f46e5;
+            --dark: #1e293b;
+            --light: #f8fafc;
+            --success: #22c55e;
+            --danger: #ef4444;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #0f172a;
+            color: var(--light);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background: #1e293b;
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        h2 { margin-bottom: 1.5rem; font-weight: 700; color: #fff; }
+
+        .upload-area {
+            border: 2px dashed #475569;
+            border-radius: 1rem;
+            padding: 2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 1.5rem;
+        }
+
+        .upload-area:hover { border-color: var(--primary); background: #334155; }
+
+        input[type="file"] { display: none; }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s;
+        }
+
+        .btn:hover { background: var(--secondary); transform: translateY(-1px); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .result-card {
+            margin-top: 2rem;
+            background: #0f172a;
+            border-radius: 1rem;
+            padding: 1.2rem;
+            text-align: left;
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .result-item { margin-bottom: 0.8rem; font-size: 0.9rem; border-bottom: 1px solid #1e293b; padding-bottom: 0.5rem; }
+        .result-item strong { color: var(--primary); display: block; margin-bottom: 2px; }
+        .result-item span { word-break: break-all; color: #cbd5e1; }
+
+        img#preview {
+            max-width: 100%;
+            border-radius: 0.75rem;
+            margin-top: 1rem;
+            border: 2px solid #334155;
+        }
+
+        .badge {
+            background: var(--success);
+            color: white;
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 10px;
+            float: right;
+        }
+
+        /* Verify Section Styles */
+        .verify-section {
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 1px solid #334155;
+            text-align: left;
+        }
+
+        .verify-input-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .verify-input {
+            flex: 1;
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 0.5rem;
+            padding: 0.6rem;
+            color: white;
+            outline: none;
+        }
+
+        .verify-input:focus { border-color: var(--primary); }
+
+        #verifyResult {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #0f172a;
+            border-radius: 0.5rem;
+            font-size: 0.85rem;
+            display: none;
+            border-left: 4px solid var(--primary);
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2>Shelby Protocol <br><small style="font-weight: 300; font-size: 1rem; opacity: 0.7;">Image Host & Timestamp</small></h2>
+
+    <div class="upload-area" onclick="document.getElementById('file').click()">
+        <p id="file-label">Click or Drag to Upload Image</p>
+        <input type="file" id="file" onchange="updateLabel()">
+    </div>
+
+    <button class="btn" onclick="upload()">Upload to Shelby</button>
+
+    <div id="resultCard" class="result-card">
+        <div class="result-item">
+            <strong>Public URL <span class="badge">Live</span></strong>
+            <span><a id="link" href="#" target="_blank" style="color: #818cf8; text-decoration: none;">Click to view</a></span>
+        </div>
+        <div class="result-item">
+            <strong>Shelby Proof ID</strong>
+            <span id="shelbyId"></span>
+        </div>
+        <div class="result-item">
+            <strong>Digital Fingerprint (SHA-256)</strong>
+            <span id="fileHash"></span>
+        </div>
+        <div class="result-item">
+            <strong>Timestamp</strong>
+            <span id="timestamp"></span>
+        </div>
+        <img id="preview" src="" alt="Preview">
+    </div>
+
+    <div class="verify-section">
+        <h3 style="font-size: 1rem; margin: 0; opacity: 0.8;">Verify Shelby Proof</h3>
+        <div class="verify-input-group">
+            <input type="text" id="verifyId" class="verify-input" placeholder="Enter SHL-ID...">
+            <button onclick="verify()" class="btn" style="width: auto; padding: 0.6rem 1rem;">Verify</button>
+        </div>
+        <div id="verifyResult"></div>
+    </div>
+</div>
+
+<script>
+function updateLabel() {
+    const file = document.getElementById("file").files[0];
+    if (file) document.getElementById("file-label").innerText = file.name;
+}
+
+async function upload(){
+    const fileInput = document.getElementById("file");
+    if (!fileInput.files[0]) return alert("Please select a file first!");
+
+    const btn = document.querySelector(".btn");
+    const originalText = btn.innerText;
+    btn.innerText = "Processing...";
+    btn.disabled = true;
+
+    const form = new FormData();
+    form.append("image", fileInput.files[0]);
+
+    try {
+        const res = await fetch("http://38.49.214.125:3000/upload", {
+            method: "POST",
+            body: form
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+            document.getElementById("resultCard").style.display = "block";
+            document.getElementById("link").href = data.url;
+            document.getElementById("link").innerText = data.url;
+            document.getElementById("shelbyId").innerText = data.shelbyProof.id;
+            document.getElementById("fileHash").innerText = data.shelbyProof.hash;
+            document.getElementById("timestamp").innerText = data.shelbyProof.timestamp;
+            document.getElementById("preview").src = data.url;
+            
+            btn.innerText = "Upload Success!";
+            btn.style.background = "var(--success)";
+            
+            // 3 saniye sonra butonu eski haline getir (yeni yükleme için)
+            setTimeout(() => {
+                btn.innerText = "Upload to Shelby";
+                btn.style.background = "var(--primary)";
+                btn.disabled = false;
+            }, 3000);
+        }
+    } catch (err) {
+        alert("Upload failed!");
+        btn.disabled = false;
+        btn.innerText = "Upload to Shelby";
+    }
+}
+
+async function verify() {
+    const id = document.getElementById("verifyId").value.trim();
+    const resultDiv = document.getElementById("verifyResult");
+    
+    if(!id) return alert("Please enter a Shelby ID");
+
+    try {
+        const res = await fetch(`http://38.49.214.125:3000/verify/${id}`);
+        const result = await res.json();
+
+        resultDiv.style.display = "block";
+        if(result.success) {
+            resultDiv.style.borderLeftColor = "var(--success)";
+            resultDiv.innerHTML = `
+                <div style="color: var(--success); font-weight: bold; margin-bottom: 5px;">✅ Certificate Verified</div>
+                <div style="font-size: 0.8rem; line-height: 1.4;">
+                    <strong>Hash:</strong> ${result.data.hash}<br>
+                    <strong>Timestamp:</strong> ${result.data.timestamp}
+                </div>
+            `;
+        } else {
+            resultDiv.style.borderLeftColor = "var(--danger)";
+            resultDiv.innerHTML = `<div style="color: var(--danger);">❌ Record Not Found</div>`;
+        }
+    } catch (err) {
+        alert("Verification service unavailable.");
+    }
+}
+</script>
+
+</body>
+</html>
